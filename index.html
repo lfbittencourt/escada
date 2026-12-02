@@ -97,7 +97,7 @@ aside,.info{border:0;padding-left:max(16px,env(safe-area-inset-left,0px));paddin
       <span><i style="background:#e8b77e"></i>Degraus de madeira</span>
       <span><i style="background:var(--sky)"></i>Estrutura metálica</span>
       <span><i style="background:var(--pink)"></i>Rasgo</span>
-      <span><i style="background:var(--red)"></i>Falta abrir</span>
+      <span id="key-shut" hidden><i style="background:var(--red)"></i>Falta abrir</span>
       <span><i style="background:var(--mint)"></i>Porta</span>
       <span><i style="background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 7px)"></i>Altura livre</span>
     </div>
@@ -144,9 +144,13 @@ const P=[
  ['ri','Vão pré-rasgo',142,0,800,1,'escada'],
  ['px','Distância da parede esquerda até a porta',430,0,700,1,'porta'],
  ['pl','Largura da porta',80,60,120,1,'porta'],
- ['pa','Altura da porta',210,180,250,1,'porta']];
+ ['pa','Altura da porta',210,180,250,1,'porta'],
+ ['ph','Altura da pessoa',178,140,210,1,'pessoa'],
+ // -1 = o último degrau sob a laje, que acompanha a escada até o usuário escolher outro
+ ['pd','Degrau da pessoa (0 = chão)',-1,0,25,1,'pessoa','']];
 const TT=4;
-const GROUPS={escada:'Escada',casa:'Casa',porta:'Porta do 1º andar'};
+const GROUPS={escada:'Escada',casa:'Casa',porta:'Porta do 1º andar',pessoa:'Pessoa'};
+const pdOf=c=>S.pd<0?c.cob:Math.min(Math.round(S.pd),c.n-1);
 const SEG={
  escada:['modo','Modo de cálculo',[['degrau','Por degrau'],['avanco','Por avanço']]]};
 const DEF=Object.fromEntries(P.map(p=>[p[0],p[2]]));
@@ -196,6 +200,10 @@ const camera=new THREE.PerspectiveCamera(42,1,1,20000);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.dampingFactor=.08;
 const g=new THREE.Group();scene.add(g);
+// luz só afeta a pessoa (Lambert); o resto da cena usa materiais sem luz
+scene.add(new THREE.HemisphereLight(0xffffff,0x1d4269,.8));
+{const l=new THREE.DirectionalLight(0xffffff,.75);l.position.set(.5,1,.9);scene.add(l)}
+const MB=new THREE.MeshLambertMaterial({vertexColors:true});
 
 const C={sky:0x8fd3ff,pink:0xff5c8a,mint:0x6ee7b7,white:0xffffff,red:0xff3b3b};
 const lm=(c,o)=>new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o});
@@ -219,6 +227,35 @@ function dim(a,b,text,mat,cls){
  const vert=Math.abs(b[1]-a[1])>Math.abs(b[0]-a[0]);
  for(const q of [a,b])line(vert?[[q[0]-5,q[1],q[2]],[q[0]+5,q[1],q[2]]]:[[q[0],q[1]-5,q[2]],[q[0],q[1]+5,q[2]]],mat);
  label(text,V((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2),cls);
+}
+
+// pessoa: corpo liso de anéis elípticos empilhados, de frente para +x, pés em (x,y,z); clash pinta a cabeça de vermelho
+const BODY=(()=>{
+ // anel = [altura, raio frente-trás, raio lateral, desvio x, desvio z], em frações da altura
+ const parts=[[[.47,.05,.07,0,0],[.5,.085,.125,0,0],[.56,.08,.12,0,0],[.62,.072,.103,0,0],[.68,.08,.113,0,0],[.74,.09,.125,.005,0],
+  [.79,.085,.13,0,0],[.815,.065,.115,0,0],[.83,.038,.05,0,0],[.85,.03,.032,0,0],[.87,.033,.034,.005,0],
+  [.89,.052,.046,.01,0],[.915,.063,.053,.01,0],[.945,.066,.056,.008,0],[.972,.056,.048,.005,0],[.992,.032,.028,0,0]]];
+ for(const sz of [1,-1]){
+  parts.push([[.5,.062,.062,0,.055*sz],[.44,.06,.058,0,.056*sz],[.36,.05,.047,0,.056*sz],[.29,.04,.039,.004,.055*sz],[.26,.042,.039,0,.055*sz],[.2,.041,.036,-.004,.054*sz],[.12,.03,.028,0,.053*sz],[.06,.024,.023,0,.053*sz],[.035,.026,.025,0,.053*sz]]);
+  parts.push([[.035,.03,.026,.025,.053*sz],[.02,.065,.03,.035,.053*sz],[.002,.068,.03,.035,.053*sz]]);
+  parts.push([[.81,.042,.04,0,.12*sz],[.76,.036,.034,0,.133*sz],[.7,.031,.03,0,.14*sz],[.64,.027,.027,0,.146*sz],[.58,.027,.025,0,.151*sz],[.525,.02,.02,0,.156*sz],[.505,.03,.015,0,.158*sz],[.465,.029,.014,0,.16*sz],[.44,.012,.008,0,.161*sz]]);
+ }
+ // suaviza os perfis com Catmull-Rom entre anéis
+ const cr=(a,b,c,d,t)=>.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
+ return parts.map(R=>{const o=[];for(let i=0;i<R.length-1;i++)for(let k=0;k<4;k++){const A=R[Math.max(0,i-1)],B=R[i],C2=R[i+1],D2=R[Math.min(R.length-1,i+2)];o.push(B.map((_,j)=>cr(A[j],B[j],C2[j],D2[j],k/4)))}o.push(R[R.length-1]);return o});
+})();
+function figure(x,y,z,P_,clash){
+ const N=24,skin=new THREE.Color(0xe6edf4),hot=new THREE.Color(0xff3b3b);
+ for(const R of BODY){
+  const pos=[],col=[],idx=[],put=(fx,fy,fz)=>{pos.push(x+P_*fx,y+P_*fy,z+P_*fz);const c=clash&&fy>=.85?hot:skin;col.push(c.r,c.g,c.b)};
+  for(const [fy,rx,rz,fx,fz] of R)for(let j=0;j<N;j++){const t=j/N*2*Math.PI;put(fx+rx*Math.cos(t),fy,fz+rz*Math.sin(t))}
+  const n=R.length,bot=n*N,top=bot+1;for(const i of [0,n-1]){const [fy,,,fx,fz]=R[i];put(fx,fy,fz)}
+  for(let r=0;r<n-1;r++)for(let j=0;j<N;j++){const a=r*N+j,b=r*N+(j+1)%N;idx.push(a,b,b+N,a,b+N,a+N)}
+  for(let j=0;j<N;j++)idx.push(bot,(j+1)%N,j,top,(n-1)*N+j,(n-1)*N+(j+1)%N);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  geo.setIndex(idx);geo.computeVertexNormals();g.add(new THREE.Mesh(geo,MB));
+ }
 }
 
 function clear(){g.traverse(o=>{if(o.geometry)o.geometry.dispose()});g.clear();labels=[];$('labels').textContent=''}
@@ -281,6 +318,16 @@ function build(){
  line([[x0-d/2,v.cab,zc],...head],M.head);
  line([[0,v.cab,zc],[x0-d/2,v.cab,zc]],M.head);
 
+ // pessoa, com os pés no piso do degrau escolhido
+ {
+  const k=pdOf(c),P_=v.ph,z=v.larg/2;
+  const x=k>0?x0+(k-1)*d+c.b/2:Math.max(10,x0-30),y=k>0?k*h:0;
+  const under=x<c.rasgoIni||x>xEnd,gap=v.pe-(y+P_),clash=under&&gap<0;
+  figure(x,y,z,P_,clash);
+  if(under)label((gap>=0?'+':'')+fmt(gap)+' cm',V(x,y+P_+14,z),gap>=0?'m':'r');
+  c.pessoa={k,under,gap,clash};
+ }
+
  // porta
  solid(new THREE.PlaneGeometry(v.pl,pa),M.door,M.doorFill).position.set(px+v.pl/2,pa/2,-T/2);
 
@@ -317,7 +364,8 @@ const STATS=c=>[
  ['Laje','Comprimento do rasgo',fmt(c.rasgo,1)+' cm'],
  ['Laje','Avanço no 2º andar',fmt(c.xEnd,1)+' cm',c.sobra<0?'bad':''],
  ['Porta','Escada acima da porta',c.passa?fmt(c.folgaV)+' cm':'não passa',c.passa?(c.folgaV>=0?'ok':'bad'):'ok'],
- ['Porta',c.passa?'Distância horizontal':'Fim da escada até a porta',fmt(c.folgaH)+' cm',c.folgaH>=0?'ok':'bad']];
+ ['Porta',c.passa?'Distância horizontal':'Fim da escada até a porta',fmt(c.folgaH)+' cm',c.folgaH>=0?'ok':'bad'],
+ ['Pessoa','Folga sobre a cabeça',c.pessoa.under?fmt(c.pessoa.gap)+' cm':'sob o rasgo',c.pessoa.under?(c.pessoa.gap>=0?'ok':'red'):'']];
 const prev={};
 
 function verdict(c){
@@ -329,7 +377,9 @@ function verdict(c){
 
 // typing: the number box being edited keeps its text until the edit is committed
 function sync(typing){
- for(const p of P){const k=p[0];if(typing!=='n-'+k)$('n-'+k).value=S[k];$('r-'+k).value=S[k]}
+ const c0=calc(S);
+ for(const id of ['n-pd','r-pd'])$(id).max=c0.n-1;
+ for(const p of P){const k=p[0],val=k==='pd'?pdOf(c0):S[k];if(typing!=='n-'+k)$('n-'+k).value=val;$('r-'+k).value=val}
  const porAv=S.modo==='avanco';
  for(const k of ['alvo','piso'])$('row-'+k).hidden=porAv;
  for(const k of ['av','nd'])$('row-'+k).hidden=!porAv;
@@ -342,6 +392,7 @@ function sync(typing){
   const head=gr!==grp?`<h3>${gr}</h3>`:'';grp=gr;
   const chg=prev[l]!==undefined&&prev[l]!==val?' chg':'';prev[l]=val;
   return head+`<div class="stat${chg}"><span>${l}${l==='Fórmula de Blondel'?'<button type="button" class="ib" popovertarget="tip-blondel" aria-label="O que as cores significam">i</button>':''}</span><b class="${cls||''}">${val}</b></div>`}).join('');
+ $('key-shut').hidden=!(c.fechado>0);
  verdict(c);
  try{localStorage.setItem('escada-v2',JSON.stringify(S))}catch(e){}
 }
