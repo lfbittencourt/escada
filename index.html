@@ -16,8 +16,9 @@
    COLOUR deep sea ground, sky stair, pink opening, mint door, white walls
    TYPE Hanken Grotesk 300 large + Hanken Grotesk
    LAYOUT laptop: controls column left, 3D fills the rest; phone: 3D sticky on top, controls below */
-:root{color-scheme:dark;--bg:#0a2540;--deep:#061a2f;--ink:#f3f7fb;--mute:#a9bfd6;--rule:#1d4269;--sky:#8fd3ff;--pink:#ff5c8a;--mint:#6ee7b7}
+:root{color-scheme:dark;--bg:#0a2540;--deep:#061a2f;--ink:#f3f7fb;--mute:#a9bfd6;--rule:#1d4269;--sky:#8fd3ff;--pink:#ff5c8a;--mint:#6ee7b7;--red:#ff3b3b}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden}
 .app{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(260px,320px);height:100%}
@@ -36,6 +37,7 @@ h1{font-weight:400;font-size:22px;line-height:1.15;letter-spacing:-.01em;margin:
 .verdict b{color:var(--ink);font-weight:600}
 .ok{color:var(--mint)!important}
 .bad{color:var(--pink)!important}
+.red{color:var(--red)!important}
 .warn{color:#ffd166!important}
 .stats h3{font-size:13px;font-weight:600;color:var(--sky);margin:18px 0 4px}
 .stat{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 8px;border-bottom:1px solid var(--rule);border-radius:4px}
@@ -49,6 +51,8 @@ details{border-top:1px solid var(--rule);margin-top:14px}
 summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--mute);padding:12px 0 6px}
 summary:hover{color:var(--ink)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 10px}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;margin:8px 0 10px;min-height:40px;cursor:pointer}
+.chk input{width:18px;height:18px;margin:0;accent-color:var(--sky)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin:6px 0 10px}
 .row label{font-size:14px}
 .num{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
@@ -59,7 +63,7 @@ input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--sky);height:22p
 .view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl{position:absolute;left:0;top:0;font-size:13px;white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(6,26,47,.78);color:var(--ink)}
-.lbl.p{color:var(--pink)}.lbl.m{color:var(--mint)}.lbl.s{color:var(--sky)}.lbl.w{color:var(--mute)}
+.lbl.p{color:var(--pink)}.lbl.m{color:var(--mint)}.lbl.s{color:var(--sky)}.lbl.w{color:var(--mute)}.lbl.r{color:var(--red)}
 .tools{position:absolute;top:12px;right:max(12px,env(safe-area-inset-right,0px));display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 button{font:inherit;font-size:14px;color:var(--ink);background:rgba(10,37,64,.9);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;min-height:40px;cursor:pointer}
 button:hover{border-color:var(--sky)}
@@ -93,6 +97,7 @@ aside,.info{border:0;padding-left:max(16px,env(safe-area-inset-left,0px));paddin
       <span><i style="background:#e8b77e"></i>Degraus de madeira</span>
       <span><i style="background:var(--sky)"></i>Estrutura metálica</span>
       <span><i style="background:var(--pink)"></i>Rasgo</span>
+      <span><i style="background:var(--red)"></i>Falta abrir</span>
       <span><i style="background:var(--mint)"></i>Porta</span>
       <span><i style="background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 7px)"></i>Altura livre</span>
     </div>
@@ -136,20 +141,23 @@ const P=[
  ['larg','Largura da escada',80,60,120,1,'escada'],
  ['pre','Vão pré-escada (1º andar)',60,0,200,1,'escada'],
  ['cab','Altura mínima sobre a cabeça',210,180,230,1,'escada'],
+ ['ri','Vão pré-rasgo',142,0,800,1,'escada'],
  ['px','Distância da parede esquerda até a porta',430,0,700,1,'porta'],
  ['pl','Largura da porta',80,60,120,1,'porta'],
  ['pa','Altura da porta',210,180,250,1,'porta']];
 const TT=4;
 const GROUPS={escada:'Escada',casa:'Casa',porta:'Porta do 1º andar'};
+const SEG={
+ escada:['modo','Modo de cálculo',[['degrau','Por degrau'],['avanco','Por avanço']]]};
 const DEF=Object.fromEntries(P.map(p=>[p[0],p[2]]));
-let S={...DEF,modo:'degrau'};
-try{const saved=JSON.parse(localStorage.getItem('escada-v2')||'{}');for(const k in DEF)if(typeof saved[k]==='number')S[k]=saved[k];if(saved.modo==='avanco')S.modo='avanco'}catch(e){}
+let S={...DEF,modo:'degrau',rmodo:'auto'};
+try{const saved=JSON.parse(localStorage.getItem('escada-v2')||'{}');for(const k in DEF)if(typeof saved[k]==='number')S[k]=saved[k];if(saved.modo==='avanco')S.modo='avanco';if(saved.rmodo==='manual')S.rmodo='manual'}catch(e){}
 
 const $=id=>document.getElementById(id);
 const fmt=(x,d=0)=>x.toLocaleString('pt-BR',{maximumFractionDigits:d});
 
-$('form').innerHTML=Object.entries(GROUPS).map(([g,t])=>`<details${g==='escada'?' open':''}><summary>${t}</summary>`+(g==='escada'?'<div class="seg" role="group" aria-label="Modo de cálculo"><button type="button" data-m="degrau">Por degrau</button><button type="button" data-m="avanco">Por avanço</button></div>':'')+P.filter(p=>p[6]===g).map(p=>
- `<div class="row" id="row-${p[0]}"><label for="n-${p[0]}">${p[1]}</label><span class="num"><input type="number" id="n-${p[0]}" min="${p[3]}" max="${p[4]}" step="${p[5]}">${p[7]??'cm'}</span><input type="range" id="r-${p[0]}" aria-label="${p[1]}" min="${p[3]}" max="${p[4]}" step="${p[5]}"></div>`).join('')+'</details>').join('');
+$('form').innerHTML=Object.entries(GROUPS).map(([g,t])=>`<details${g==='escada'?' open':''}><summary>${t}</summary>`+(SEG[g]?`<div class="seg" role="group" aria-label="${SEG[g][1]}">`+SEG[g][2].map(([m,l])=>`<button type="button" data-k="${SEG[g][0]}" data-m="${m}">${l}</button>`).join('')+'</div>':'')+P.filter(p=>p[6]===g).map(p=>
+ (p[0]==='ri'?'<label class="chk"><input type="checkbox" id="ri-auto">Vão pré-rasgo automático</label>':'')+`<div class="row" id="row-${p[0]}"><label for="n-${p[0]}">${p[1]}</label><span class="num"><input type="number" id="n-${p[0]}" min="${p[3]}" max="${p[4]}" step="${p[5]}">${p[7]??'cm'}</span><input type="range" id="r-${p[0]}" aria-label="${p[1]}" min="${p[3]}" max="${p[4]}" step="${p[5]}"></div>`).join('')+'</details>').join('');
 
 function calc(v){
  const H=v.pe+v.laje;
@@ -160,14 +168,21 @@ function calc(v){
  const b=d+o,h=H/n,xNose=x0+(n-1)*d,xEnd=xNose+o,run=xEnd-x0;
  const s=h/d,off=TT+o*s;
  const m=Math.min(n-1,Math.max(0,Math.floor((v.pe-v.cab)/h+1e-9)));
- const rasgoIni=x0+m*d,rasgo=xEnd-rasgoIni;
+ const manual=v.rmodo==='manual';
+ const rasgoIni=manual?Math.min(xEnd,Math.max(0,v.ri)):x0+m*d,rasgo=xEnd-rasgoIni;
+ // um degrau fica sob a laje quando a borda dele (lado mais baixo) está antes do início do rasgo
+ let cob=0,livre=v.pe,pior=0;
+ for(let k=1;k<n;k++){if(x0+(k-1)*d<rasgoIni){cob=k;const l=v.pe-k*h;if(l<livre){livre=l;pior=k}}}
+ const falta=v.cab-livre;
+ // req = onde o rasgo precisa começar para respeitar a altura livre; fechado = laje que deveria estar aberta
+ const req=x0+m*d,fechado=Math.max(0,rasgoIni-req);
  const yU=x=>(x-x0)*s-off;
  const xAt=y=>x0+(y+off)/s;
  const px=Math.min(v.px,v.parede-v.pl);
  const passa=xEnd>px;
  const folgaV=passa?yU(px)-v.pa:null;
  const folgaH=passa?px-xAt(v.pa):px-xEnd;
- return {H,n,h,d,b,o,xNose,run,x0,xEnd,s,off,m,rasgoIni,rasgo,yU,xAt,px,passa,folgaV,folgaH,
+ return {H,n,h,d,b,o,xNose,run,x0,xEnd,s,off,m,rasgoIni,rasgo,yU,xAt,px,passa,folgaV,folgaH,manual,cob,livre,pior,falta,req,fechado,
   ang:Math.atan(s)*180/Math.PI,blondel:2*h+d,sobra:v.parede-xEnd};
 }
 
@@ -182,7 +197,7 @@ const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.dampingFactor=.08;
 const g=new THREE.Group();scene.add(g);
 
-const C={sky:0x8fd3ff,pink:0xff5c8a,mint:0x6ee7b7,white:0xffffff};
+const C={sky:0x8fd3ff,pink:0xff5c8a,mint:0x6ee7b7,white:0xffffff,red:0xff3b3b};
 const lm=(c,o)=>new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o});
 const dm=(c,o)=>new THREE.LineDashedMaterial({color:c,transparent:true,opacity:o,dashSize:6,gapSize:4});
 const fm=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false});
@@ -190,7 +205,7 @@ const M={grid:lm(C.white,.06),wall:lm(C.white,.45),wallF:lm(C.white,.18),wallTop
  back:lm(C.white,.6),backFill:fm(C.white,.09),
  slab:lm(C.white,.55),slabFill:fm(C.white,.07),wood:lm(0xe8b77e,1),woodFill:fm(0xe8b77e,.35),steel:lm(C.sky,1),
  hole:lm(C.pink,1),holeFill:fm(C.pink,.18),door:lm(C.mint,1),doorFill:fm(C.mint,.1),
- head:dm(C.white,.55),headHole:dm(C.pink,.9),dim:lm(C.white,.7),dimP:lm(C.pink,1),dimM:lm(C.mint,1),dimBad:lm(C.pink,1)};
+ head:dm(C.white,.55),headHole:dm(C.pink,.9),headBad:lm(C.red,1),shut:lm(C.red,1),shutFill:fm(C.red,.45),dimR:lm(C.red,1),dim:lm(C.white,.7),dimP:lm(C.pink,1),dimM:lm(C.mint,1),dimBad:lm(C.pink,1)};
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 function line(pts,mat){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p=>V(...p))),mat);l.computeLineDistances();g.add(l);return l}
@@ -240,6 +255,10 @@ function build(){
   const hole=solid(new THREE.BoxGeometry(r1-r0,v.laje,rz),M.hole,M.holeFill);
   hole.position.set((r0+r1)/2,v.pe+v.laje/2,rz/2);
  }
+ if(c.fechado>0){
+  const shut=solid(new THREE.BoxGeometry(c.fechado,v.laje,rz),M.shut,M.shutFill);
+  shut.position.set(c.req+c.fechado/2,v.pe+v.laje/2,rz/2);
+ }
 
  // degraus de madeira soltos sobre duas longarinas metálicas
  for(let k=1;k<n;k++){const t=solid(new THREE.BoxGeometry(c.b,TT,v.larg),M.wood,M.woodFill);t.position.set(x0+(k-1)*d+c.b/2,k*h-TT/2,v.larg/2)}
@@ -250,8 +269,13 @@ function build(){
  // altura livre sobre cada degrau
  const zc=v.larg/2,head=[];
  for(let k=1;k<n;k++){
-  const x=x0+(k-.5)*d,y=k*h,inHole=x>=c.rasgoIni&&x<=xEnd;
-  line([[x,y,zc],[x,y+v.cab,zc]],inHole?M.headHole:M.head);
+  const x=x0+(k-.5)*d,y=k*h,inHole=x>=c.rasgoIni&&x<=xEnd,bate=k<=c.cob&&v.pe-y<v.cab;
+  if(bate){
+   // trecho sólido = a parte da altura livre que a laje invade
+   line([[x,y,zc],[x,v.pe,zc]],M.head);
+   line([[x,v.pe,zc],[x,y+v.cab,zc]],M.headBad);
+   line([[x-3,v.pe,zc],[x-3,y+v.cab,zc]],M.headBad);
+  }else line([[x,y,zc],[x,y+v.cab,zc]],inHole?M.headHole:M.head);
   head.push([x,y+v.cab,zc]);
  }
  line([[x0-d/2,v.cab,zc],...head],M.head);
@@ -268,6 +292,7 @@ function build(){
   if(c.rasgoIni>0)dim([0,H+1,zs],[c.rasgoIni,H+1,zs],'pré-rasgo '+fmt(c.rasgoIni,1),M.dim,'w');
   dim([c.rasgoIni,H+1,zs],[xEnd,H+1,zs],'rasgo '+fmt(c.rasgo,1)+' × '+fmt(rz),M.dimP,'p');
  }
+ if(c.fechado>0)dim([c.req,H+1,zs+30],[c.req+c.fechado,H+1,zs+30],'falta abrir '+fmt(c.fechado,1)+' cm',M.dimR,'r');
  dim([0,H+35,1],[xEnd,H+35,1],'avanço no 2º andar '+fmt(c.xEnd,1),M.dim,'w');
  if(c.passa){
   const yu=c.yU(px),ok=c.folgaV>=0,xd=c.xAt(v.pa);
@@ -285,7 +310,9 @@ const STATS=c=>[
  ['Escada','Passo',fmt(c.d,1)+' cm'],
  ['Escada','Tábua',fmt(c.b,1)+' cm'],
  ['Escada','Fórmula de Blondel',fmt(c.blondel,2),c.blondel>=63&&c.blondel<=65?'ok':c.blondel>=61&&c.blondel<=67?'warn':'bad'],
- ['Laje','Degraus sem vão acima',fmt(c.m)],
+ ['Laje','Degraus sem vão acima',fmt(c.cob)],
+ ['Laje','Altura livre mínima',fmt(c.livre,1)+' cm',c.falta>1e-9?'bad':'ok'],
+ ...(c.fechado>0?[['Laje','Laje que falta abrir',fmt(c.fechado,1)+' cm','red']]:[]),
  ['Laje','Vão pré-rasgo',fmt(c.rasgoIni,1)+' cm'],
  ['Laje','Comprimento do rasgo',fmt(c.rasgo,1)+' cm'],
  ['Laje','Avanço no 2º andar',fmt(c.xEnd,1)+' cm',c.sobra<0?'bad':''],
@@ -300,12 +327,15 @@ function verdict(c){
  if(c.passa&&c.folgaV<0){el.hidden=false;el.append('A escada bate na porta: faltam ',b(fmt(-c.folgaV)+' cm','bad'),' de altura.')}
 }
 
-function sync(){
- for(const p of P){const k=p[0];$('n-'+k).value=S[k];$('r-'+k).value=S[k]}
+// typing: the number box being edited keeps its text until the edit is committed
+function sync(typing){
+ for(const p of P){const k=p[0];if(typing!=='n-'+k)$('n-'+k).value=S[k];$('r-'+k).value=S[k]}
  const porAv=S.modo==='avanco';
  for(const k of ['alvo','piso'])$('row-'+k).hidden=porAv;
  for(const k of ['av','nd'])$('row-'+k).hidden=!porAv;
- document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.modo));
+ $('ri-auto').checked=S.rmodo!=='manual';
+ $('row-ri').hidden=S.rmodo!=='manual';
+ document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S[b.dataset.k]));
  const c=build();
  let grp='';
  $('stats').innerHTML=STATS(c).map(([gr,l,val,cls])=>{
@@ -317,11 +347,17 @@ function sync(){
 }
 for(const p of P){
  const k=p[0];
- for(const id of ['n-'+k,'r-'+k])$(id).addEventListener('input',e=>{const x=parseFloat(e.target.value);if(isFinite(x)){S[k]=Math.min(p[4],Math.max(p[3],x));sync()}});
+ const clamp=x=>Math.min(p[4],Math.max(p[3],x));
+ $('r-'+k).addEventListener('input',e=>{S[k]=clamp(parseFloat(e.target.value));sync()});
+ // while typing, a partial number (like "2" on the way to "210") is out of range: wait instead of clamping it
+ $('n-'+k).addEventListener('input',e=>{const x=parseFloat(e.target.value);if(isFinite(x)&&x>=p[3]&&x<=p[4]){S[k]=x;sync('n-'+k)}});
+ $('n-'+k).addEventListener('change',e=>{const x=parseFloat(e.target.value);if(isFinite(x))S[k]=clamp(x);sync()});
 }
 
-document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{S.modo=b.dataset.m;sync()}));
-$('reset').addEventListener('click',()=>{S={...DEF,modo:S.modo};sync()});
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{S[b.dataset.k]=b.dataset.m;sync()}));
+// ao desmarcar, o valor manual parte do automático, então nada muda até o usuário mexer
+$('ri-auto').addEventListener('change',e=>{if(!e.target.checked)S.ri=Math.floor(calc(S).req);S.rmodo=e.target.checked?'auto':'manual';sync()});
+$('reset').addEventListener('click',()=>{S={...DEF,modo:S.modo,rmodo:"auto"};sync()});
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let cur='3d',tween=null;
 function target(name){
