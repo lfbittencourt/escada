@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>Escada com rasgo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical study of one staircase
+   IDEA an architect's wireframe study of the room, numbers live beside it
+   PICTURE the room in 3D lines: stair, slab opening, door, head clearance
+   COLOUR deep sea ground, sky stair, pink opening, mint door, white walls
+   TYPE Hanken Grotesk 300 large + Hanken Grotesk
+   LAYOUT laptop: controls column left, 3D fills the rest; phone: 3D sticky on top, controls below */
+:root{color-scheme:dark;--bg:#0a2540;--deep:#061a2f;--ink:#f3f7fb;--mute:#a9bfd6;--rule:#1d4269;--sky:#8fd3ff;--pink:#ff5c8a;--mint:#6ee7b7}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(260px,320px);height:100%}
+aside{overflow-y:auto;padding:22px 20px 32px max(20px,env(safe-area-inset-left,0px));border-right:1px solid var(--rule)}
+.info{border-right:0;border-left:1px solid var(--rule);padding:22px max(20px,env(safe-area-inset-right,0px)) 32px 20px}
+.info h2{margin-top:0;padding-top:0;border-top:0;font-size:20px;color:var(--ink)}
+h1{font-weight:400;font-size:22px;line-height:1.15;letter-spacing:-.01em;margin:0}
+.title{display:flex;align-items:center;gap:8px;margin:0 0 4px}
+.ib{min-height:0;width:22px;height:22px;flex:none;padding:0;border-radius:50%;font-size:12px;font-weight:600;line-height:1;display:inline-grid;place-items:center;vertical-align:middle;margin-left:6px;color:var(--mute)}
+.title .ib{margin:0}
+[popover]{max-width:min(360px,calc(100vw - 32px));background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.5}
+[popover]::backdrop{background:rgba(0,0,0,.35)}
+[popover] p{margin:0 0 8px}
+[popover] p:last-child{margin:0}
+.verdict{font-size:16px;margin:0 0 16px;color:var(--mute)}
+.verdict b{color:var(--ink);font-weight:600}
+.ok{color:var(--mint)!important}
+.bad{color:var(--pink)!important}
+.warn{color:#ffd166!important}
+.stats h3{font-size:13px;font-weight:600;color:var(--sky);margin:18px 0 4px}
+.stat{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 8px;border-bottom:1px solid var(--rule);border-radius:4px}
+.stat span{color:var(--mute);font-size:14px}
+.stat.chg{animation:flash 1.4s ease-out}
+@keyframes flash{from{background:rgba(143,211,255,.3)}to{background:transparent}}
+@media(prefers-reduced-motion:reduce){.stat.chg{animation:none}}
+.stat b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+h2{font-size:14px;font-weight:600;color:var(--mute);margin:20px 0 2px;padding-top:12px;border-top:1px solid var(--rule)}
+details{border-top:1px solid var(--rule);margin-top:14px}
+summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--mute);padding:12px 0 6px}
+summary:hover{color:var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin:6px 0 10px}
+.row label{font-size:14px}
+.num{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
+.num input{width:76px;font:inherit;font-size:16px;color:var(--ink);background:var(--deep);border:1px solid var(--rule);border-radius:6px;padding:4px 6px;text-align:right;font-variant-numeric:tabular-nums}
+.num input:focus{outline:2px solid var(--sky);outline-offset:1px}
+input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--sky);height:22px;margin:0}
+.view{position:relative;background:var(--deep);overflow:hidden;touch-action:none}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;font-size:13px;white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(6,26,47,.78);color:var(--ink)}
+.lbl.p{color:var(--pink)}.lbl.m{color:var(--mint)}.lbl.s{color:var(--sky)}.lbl.w{color:var(--mute)}
+.tools{position:absolute;top:12px;right:max(12px,env(safe-area-inset-right,0px));display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+button{font:inherit;font-size:14px;color:var(--ink);background:rgba(10,37,64,.9);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--sky)}
+button[aria-pressed=true]{background:var(--sky);color:var(--deep);border-color:var(--sky)}
+.key{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:max-content;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:13px;color:var(--mute);background:rgba(6,26,47,.78);padding:6px 10px;border-radius:6px;max-width:calc(100% - 24px)}
+.key i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+.hint{font-size:13px;color:var(--mute);margin:14px 0 0}
+@media(max-width:860px){
+body{overflow:auto}
+.app{display:flex;flex-direction:column;height:auto}
+.view{position:sticky;top:0;height:52svh;order:-1;z-index:2;border-bottom:1px solid var(--rule)}
+.ctl{order:1}
+aside,.info{border:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+</style>
+
+<div class="app">
+  <aside class="ctl">
+    <div class="title"><h1>Escada com rasgo na laje</h1><button type="button" class="ib" popovertarget="tip-geral" aria-label="Como as medidas são calculadas">i</button></div>
+    <div id="form"></div>
+    <button type="button" id="reset" style="margin-top:16px;width:100%">Restaurar valores padrão</button>
+  </aside>
+  <div class="view" id="view">
+    <div class="labels" id="labels"></div>
+    <div class="tools">
+      <button type="button" data-v="3d" aria-pressed="true">3D</button>
+      <button type="button" data-v="parede" aria-pressed="false">Parede</button>
+      <button type="button" data-v="planta" aria-pressed="false">Planta</button>
+    </div>
+    <div class="key">
+      <span><i style="background:#e8b77e"></i>Degraus de madeira</span>
+      <span><i style="background:var(--sky)"></i>Estrutura metálica</span>
+      <span><i style="background:var(--pink)"></i>Rasgo</span>
+      <span><i style="background:var(--mint)"></i>Porta</span>
+      <span><i style="background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 7px)"></i>Altura livre</span>
+    </div>
+  </div>
+  <aside class="info">
+    <h2>Resultado</h2>
+    <p class="verdict" id="verdict">Carregando a cena 3D…</p>
+    <div class="stats" id="stats"></div>
+  </aside>
+</div>
+<div id="tip-geral" popover>
+  <p>Medidas em cm.</p>
+  <p>O número de degraus arredonda para cima, para o degrau nunca passar da altura alvo.</p>
+  <p>A altura livre é medida do piso do degrau até a parte de baixo da laje.</p>
+  <p>Os degraus têm 4 cm de madeira. A folga sobre a porta é medida até a parte de baixo deles.</p>
+  <p>A parede do fundo fica atrás da escada. A espessura cresce para trás, então a escada não muda de lugar.</p>
+</div>
+<div id="tip-blondel" popover>
+  <p>Blondel = 2 × altura do degrau + passo.</p>
+  <p><b class="ok">Verde:</b> de 63 a 65, a faixa da NBR 9050.</p>
+  <p><b class="warn">Amarelo:</b> de 61 a 63 ou de 65 a 67. Perto da faixa.</p>
+  <p><b class="bad">Rosa:</b> abaixo de 61 ou acima de 67.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const OrbitControls=THREE.OrbitControls;
+const P=[
+ ['pe','Pé direito',255,200,350,1,'casa'],
+ ['laje','Altura da laje',43,10,80,1,'casa'],
+ ['parede','Comprimento da parede',525,300,800,1,'casa'],
+ ['esp','Espessura da parede do fundo',15,5,40,1,'casa'],
+ ['p2','Parede do fundo no 2º andar (desde a esquerda)',142,0,800,1,'casa'],
+ ['alvo','Altura do degrau (alvo)',20,15,22,0.5,'escada'],
+ ['piso','Profundidade do degrau (tábua)',26.6,20,35,0.1,'escada'],
+ ['av','Avanço no 2º andar',432,250,800,1,'escada'],
+ ['nd','Degraus',15,8,25,1,'escada',''],
+ ['boc','Sobreposição (bocel)',0,0,10,0.5,'escada'],
+ ['larg','Largura da escada',80,60,120,1,'escada'],
+ ['pre','Vão pré-escada (1º andar)',60,0,200,1,'escada'],
+ ['cab','Altura mínima sobre a cabeça',210,180,230,1,'escada'],
+ ['px','Distância da parede esquerda até a porta',430,0,700,1,'porta'],
+ ['pl','Largura da porta',80,60,120,1,'porta'],
+ ['pa','Altura da porta',210,180,250,1,'porta']];
+const TT=4;
+const GROUPS={escada:'Escada',casa:'Casa',porta:'Porta do 1º andar'};
+const DEF=Object.fromEntries(P.map(p=>[p[0],p[2]]));
+let S={...DEF,modo:'degrau'};
+try{const saved=JSON.parse(localStorage.getItem('escada-v2')||'{}');for(const k in DEF)if(typeof saved[k]==='number')S[k]=saved[k];if(saved.modo==='avanco')S.modo='avanco'}catch(e){}
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>x.toLocaleString('pt-BR',{maximumFractionDigits:d});
+
+$('form').innerHTML=Object.entries(GROUPS).map(([g,t])=>`<details${g==='escada'?' open':''}><summary>${t}</summary>`+(g==='escada'?'<div class="seg" role="group" aria-label="Modo de cálculo"><button type="button" data-m="degrau">Por degrau</button><button type="button" data-m="avanco">Por avanço</button></div>':'')+P.filter(p=>p[6]===g).map(p=>
+ `<div class="row" id="row-${p[0]}"><label for="n-${p[0]}">${p[1]}</label><span class="num"><input type="number" id="n-${p[0]}" min="${p[3]}" max="${p[4]}" step="${p[5]}">${p[7]??'cm'}</span><input type="range" id="r-${p[0]}" aria-label="${p[1]}" min="${p[3]}" max="${p[4]}" step="${p[5]}"></div>`).join('')+'</details>').join('');
+
+function calc(v){
+ const H=v.pe+v.laje;
+ const porAv=v.modo==='avanco',o=v.boc;
+ const n=porAv?Math.max(2,Math.round(v.nd)):Math.max(2,Math.ceil(H/v.alvo-1e-9));
+ // d = passo (entre bordas), b = tábua; o bocel da laje cobre a última tábua, então o concreto (xEnd) fica o cm depois da última borda
+ const x0=v.pre,d=porAv?Math.max(1,(v.av-o-x0)/(n-1)):Math.max(1,v.piso-o);
+ const b=d+o,h=H/n,xNose=x0+(n-1)*d,xEnd=xNose+o,run=xEnd-x0;
+ const s=h/d,off=TT+o*s;
+ const m=Math.min(n-1,Math.max(0,Math.floor((v.pe-v.cab)/h+1e-9)));
+ const rasgoIni=x0+m*d,rasgo=xEnd-rasgoIni;
+ const yU=x=>(x-x0)*s-off;
+ const xAt=y=>x0+(y+off)/s;
+ const px=Math.min(v.px,v.parede-v.pl);
+ const passa=xEnd>px;
+ const folgaV=passa?yU(px)-v.pa:null;
+ const folgaH=passa?px-xAt(v.pa):px-xEnd;
+ return {H,n,h,d,b,o,xNose,run,x0,xEnd,s,off,m,rasgoIni,rasgo,yU,xAt,px,passa,folgaV,folgaH,
+  ang:Math.atan(s)*180/Math.PI,blondel:2*h+d,sobra:v.parede-xEnd};
+}
+
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.setClearColor(0x061a2f,1);
+view.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(42,1,1,20000);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.dampingFactor=.08;
+const g=new THREE.Group();scene.add(g);
+
+const C={sky:0x8fd3ff,pink:0xff5c8a,mint:0x6ee7b7,white:0xffffff};
+const lm=(c,o)=>new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o});
+const dm=(c,o)=>new THREE.LineDashedMaterial({color:c,transparent:true,opacity:o,dashSize:6,gapSize:4});
+const fm=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false});
+const M={grid:lm(C.white,.06),wall:lm(C.white,.45),wallF:lm(C.white,.18),wallTop:dm(C.white,.25),wallFill:fm(C.white,.035),
+ back:lm(C.white,.6),backFill:fm(C.white,.09),
+ slab:lm(C.white,.55),slabFill:fm(C.white,.07),wood:lm(0xe8b77e,1),woodFill:fm(0xe8b77e,.35),steel:lm(C.sky,1),
+ hole:lm(C.pink,1),holeFill:fm(C.pink,.18),door:lm(C.mint,1),doorFill:fm(C.mint,.1),
+ head:dm(C.white,.55),headHole:dm(C.pink,.9),dim:lm(C.white,.7),dimP:lm(C.pink,1),dimM:lm(C.mint,1),dimBad:lm(C.pink,1)};
+
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function line(pts,mat){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p=>V(...p))),mat);l.computeLineDistances();g.add(l);return l}
+function solid(geo,lineMat,fillMat){const o=new THREE.Group();if(fillMat)o.add(new THREE.Mesh(geo,fillMat));o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,15),lineMat));g.add(o);return o}
+function shape(pts){const sh=new THREE.Shape();pts.forEach(([x,y],i)=>i?sh.lineTo(x,y):sh.moveTo(x,y));sh.closePath();return sh}
+
+let labels=[];
+function label(text,p,cls){const el=document.createElement('div');el.className='lbl '+(cls||'');el.textContent=text;$('labels').appendChild(el);labels.push({el,p})}
+function dim(a,b,text,mat,cls){
+ line([a,b],mat);
+ const vert=Math.abs(b[1]-a[1])>Math.abs(b[0]-a[0]);
+ for(const q of [a,b])line(vert?[[q[0]-5,q[1],q[2]],[q[0]+5,q[1],q[2]]]:[[q[0],q[1]-5,q[2]],[q[0],q[1]+5,q[2]]],mat);
+ label(text,V((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2),cls);
+}
+
+function clear(){g.traverse(o=>{if(o.geometry)o.geometry.dispose()});g.clear();labels=[];$('labels').textContent=''}
+
+function build(){
+ clear();
+ const v=S,c=calc(v),W=v.parede,T=v.esp,D=v.larg+100,top=c.H+v.pe,{H,n,h,d,x0,xEnd,px}=c;
+ const L2=Math.min(v.p2,W),pa=Math.min(v.pa,v.pe-1);
+ for(let x=0;x<=W;x+=50)line([[x,0,-T],[x,0,D]],M.grid);
+ for(let z=0;z<=D;z+=50)line([[0,0,z],[W,0,z]],M.grid);
+ line([[0,0,-T],[W,0,-T],[W,0,D],[0,0,D],[0,0,-T]],M.wall);
+ line([[0,0,0],[0,top,0]],M.wall);line([[W,0,0],[W,top,0]],M.wall);
+ if(L2<W)line([[L2,top,0],[W,top,0]],M.wallTop);
+ line([[0,0,D],[0,top,D]],M.wallF);line([[W,0,D],[W,top,D]],M.wallF);
+ line([[0,top,0],[0,top,D]],M.wallTop);line([[W,top,0],[W,top,D]],M.wallTop);
+ for(const x of [0,W]){const m=new THREE.Mesh(new THREE.PlaneGeometry(D,top),M.wallFill);m.rotation.y=Math.PI/2;m.position.set(x,top/2,D/2);g.add(m)}
+
+ // parede do fundo: a espessura cresce para trás (z negativo), atrás da escada
+ const w1=solid(new THREE.ExtrudeGeometry(shape([[0,0],[px,0],[px,pa],[px+v.pl,pa],[px+v.pl,0],[W,0],[W,v.pe],[0,v.pe]]),{depth:T,bevelEnabled:false}),M.back,M.backFill);
+ w1.position.z=-T;
+ if(L2>0){
+  const w2=solid(new THREE.BoxGeometry(L2,v.pe,T),M.back,M.backFill);
+  w2.position.set(L2/2,H+v.pe/2,-T/2);
+  dim([0,top+15,-T/2],[L2,top+15,-T/2],'parede 2º andar '+fmt(L2),M.dim,'w');
+ }
+
+ // laje com rasgo (forma em x,z; extrusão desce de H até o pé direito); a laje também apoia sobre a parede do fundo
+ const r0=Math.max(.5,c.rasgoIni),r1=Math.min(W-.5,xEnd),rz=Math.min(v.larg,D);
+ const slabShape=shape([[0,-T],[W,-T],[W,D],[0,D]]);
+ if(c.rasgo>0&&r1>r0){const hp=new THREE.Path();hp.moveTo(r0,0);hp.lineTo(r1,0);hp.lineTo(r1,rz);hp.lineTo(r0,rz);hp.closePath();slabShape.holes.push(hp)}
+ const slab=solid(new THREE.ExtrudeGeometry(slabShape,{depth:v.laje,bevelEnabled:false}),M.slab,M.slabFill);
+ slab.rotation.x=Math.PI/2;slab.position.y=H;
+ if(c.rasgo>0&&r1>r0){
+  const hole=solid(new THREE.BoxGeometry(r1-r0,v.laje,rz),M.hole,M.holeFill);
+  hole.position.set((r0+r1)/2,v.pe+v.laje/2,rz/2);
+ }
+
+ // degraus de madeira soltos sobre duas longarinas metálicas
+ for(let k=1;k<n;k++){const t=solid(new THREE.BoxGeometry(c.b,TT,v.larg),M.wood,M.woodFill);t.position.set(x0+(k-1)*d+c.b/2,k*h-TT/2,v.larg/2)}
+ if(c.o>0){const t=solid(new THREE.BoxGeometry(c.o,TT,v.larg),M.wood,M.woodFill);t.position.set(c.xNose+c.o/2,H-TT/2,v.larg/2)}
+ const xs=Math.max(x0,c.xAt(0));
+ for(const z of [6,v.larg-6])line([[xs,c.yU(xs),z],[xEnd,c.yU(xEnd),z]],M.steel);
+
+ // altura livre sobre cada degrau
+ const zc=v.larg/2,head=[];
+ for(let k=1;k<n;k++){
+  const x=x0+(k-.5)*d,y=k*h,inHole=x>=c.rasgoIni&&x<=xEnd;
+  line([[x,y,zc],[x,y+v.cab,zc]],inHole?M.headHole:M.head);
+  head.push([x,y+v.cab,zc]);
+ }
+ line([[x0-d/2,v.cab,zc],...head],M.head);
+ line([[0,v.cab,zc],[x0-d/2,v.cab,zc]],M.head);
+
+ // porta
+ solid(new THREE.PlaneGeometry(v.pl,pa),M.door,M.doorFill).position.set(px+v.pl/2,pa/2,-T/2);
+
+ // cotas
+ const zf=v.larg+25;
+ if(x0>0)dim([0,1,zf],[x0,1,zf],'pré-escada '+fmt(x0),M.dim,'w');
+ const zs=rz+25;
+ if(c.rasgo>0){
+  if(c.rasgoIni>0)dim([0,H+1,zs],[c.rasgoIni,H+1,zs],'pré-rasgo '+fmt(c.rasgoIni,1),M.dim,'w');
+  dim([c.rasgoIni,H+1,zs],[xEnd,H+1,zs],'rasgo '+fmt(c.rasgo,1)+' × '+fmt(rz),M.dimP,'p');
+ }
+ dim([0,H+35,1],[xEnd,H+35,1],'avanço no 2º andar '+fmt(c.xEnd,1),M.dim,'w');
+ if(c.passa){
+  const yu=c.yU(px),ok=c.folgaV>=0,xd=c.xAt(v.pa);
+  dim([px,v.pa,1],[px,Math.max(yu,0),1],(ok?'+':'')+fmt(c.folgaV)+' cm',ok?M.dimM:M.dimBad,ok?'m':'p');
+  if(xd<px&&xd>0)dim([xd,v.pa,1],[px,v.pa,1],fmt(c.folgaH)+' cm',M.dimM,'m');
+ }else dim([xEnd,v.pa,1],[px,v.pa,1],fmt(c.folgaH)+' cm',M.dimM,'m');
+ label('porta',V(px+v.pl/2,v.pa/2,1),'m');
+ label('altura livre '+fmt(v.cab),V(x0-d/2-30,v.cab+10,zc),'w');
+ return c;
+}
+
+const STATS=c=>[
+ ['Escada','Degraus',fmt(c.n)],
+ ['Escada','Altura do degrau',fmt(c.h,1)+' cm'],
+ ['Escada','Passo',fmt(c.d,1)+' cm'],
+ ['Escada','Tábua',fmt(c.b,1)+' cm'],
+ ['Escada','Fórmula de Blondel',fmt(c.blondel,2),c.blondel>=63&&c.blondel<=65?'ok':c.blondel>=61&&c.blondel<=67?'warn':'bad'],
+ ['Laje','Degraus sem vão acima',fmt(c.m)],
+ ['Laje','Vão pré-rasgo',fmt(c.rasgoIni,1)+' cm'],
+ ['Laje','Comprimento do rasgo',fmt(c.rasgo,1)+' cm'],
+ ['Laje','Avanço no 2º andar',fmt(c.xEnd,1)+' cm',c.sobra<0?'bad':''],
+ ['Porta','Escada acima da porta',c.passa?fmt(c.folgaV)+' cm':'não passa',c.passa?(c.folgaV>=0?'ok':'bad'):'ok'],
+ ['Porta',c.passa?'Distância horizontal':'Fim da escada até a porta',fmt(c.folgaH)+' cm',c.folgaH>=0?'ok':'bad']];
+const prev={};
+
+function verdict(c){
+ const el=$('verdict');el.textContent='';el.hidden=true;
+ const b=(t,cls)=>{const x=document.createElement('b');x.textContent=t;if(cls)x.className=cls;return x};
+ if(c.sobra<0){el.hidden=false;el.append('A escada não cabe: passa ',b(fmt(-c.sobra)+' cm','bad'),' da parede da direita.');return}
+ if(c.passa&&c.folgaV<0){el.hidden=false;el.append('A escada bate na porta: faltam ',b(fmt(-c.folgaV)+' cm','bad'),' de altura.')}
+}
+
+function sync(){
+ for(const p of P){const k=p[0];$('n-'+k).value=S[k];$('r-'+k).value=S[k]}
+ const porAv=S.modo==='avanco';
+ for(const k of ['alvo','piso'])$('row-'+k).hidden=porAv;
+ for(const k of ['av','nd'])$('row-'+k).hidden=!porAv;
+ document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.modo));
+ const c=build();
+ let grp='';
+ $('stats').innerHTML=STATS(c).map(([gr,l,val,cls])=>{
+  const head=gr!==grp?`<h3>${gr}</h3>`:'';grp=gr;
+  const chg=prev[l]!==undefined&&prev[l]!==val?' chg':'';prev[l]=val;
+  return head+`<div class="stat${chg}"><span>${l}${l==='Fórmula de Blondel'?'<button type="button" class="ib" popovertarget="tip-blondel" aria-label="O que as cores significam">i</button>':''}</span><b class="${cls||''}">${val}</b></div>`}).join('');
+ verdict(c);
+ try{localStorage.setItem('escada-v2',JSON.stringify(S))}catch(e){}
+}
+for(const p of P){
+ const k=p[0];
+ for(const id of ['n-'+k,'r-'+k])$(id).addEventListener('input',e=>{const x=parseFloat(e.target.value);if(isFinite(x)){S[k]=Math.min(p[4],Math.max(p[3],x));sync()}});
+}
+
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{S.modo=b.dataset.m;sync()}));
+$('reset').addEventListener('click',()=>{S={...DEF,modo:S.modo};sync()});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur='3d',tween=null;
+function target(name){
+ const W=S.parede,T=S.esp,D=S.larg+100+T,zc=D/2-T,H=S.pe+S.laje,top=H+S.pe,a=camera.aspect,t=Math.tan(camera.fov*Math.PI/360);
+ if(name==='parede'){const dist=Math.max(W/(2*t*a),top/(2*t))*1.12+D;return [V(W/2,top/2,dist),V(W/2,top/2,0)]}
+ if(name==='planta'){const dist=Math.max(W/(2*t*a),D/(2*t))*1.15+top;return [V(W/2,dist,zc+.01),V(W/2,0,zc)]}
+ const span=Math.max(W,top)*1.15;return [V(W*.5+span*.55,top*.9+span*.25,D+span*1.05),V(W/2,H*.9,D*.3-T)];
+}
+function setView(name,anim=true){
+ cur=name;document.querySelectorAll('.tools button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===name));
+ const [p,tg]=target(name);
+ if(!anim||reduce){camera.position.copy(p);controls.target.copy(tg);controls.update();return}
+ tween={t0:performance.now(),p0:camera.position.clone(),g0:controls.target.clone(),p,tg};
+}
+document.querySelectorAll('.tools button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
+
+const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()});
+ro.observe(view);
+
+const tmp=new THREE.Vector3();
+function frame(now){
+ if(tween){const k=Math.min(1,(now-tween.t0)/650),e=1-(1-k)**3;
+  camera.position.lerpVectors(tween.p0,tween.p,e);controls.target.lerpVectors(tween.g0,tween.tg,e);if(k>=1)tween=null}
+ controls.update();renderer.render(scene,camera);
+ const w=view.clientWidth,h=view.clientHeight;
+ for(const l of labels){tmp.copy(l.p).project(camera);
+  if(tmp.z>1){l.el.hidden=true;continue}l.el.hidden=false;
+  l.el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) translate(-50%,-50%)`}
+ requestAnimationFrame(frame);
+}
+{const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+sync();setView('3d',false);requestAnimationFrame(frame);
+}
+</script>
+
+</body>
+</html>
